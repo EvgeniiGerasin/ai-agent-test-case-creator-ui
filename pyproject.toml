@@ -6,7 +6,7 @@ authors = [
     {name = "e.d.gerasin",email = "e.d.gerasin@yandex.ru"}
 ]
 readme = "README.md"
-requires-python = ">=3.13,<4.0.0"
+requires-python = ">=3.12,<4.0.0"
 dependencies = [
     "streamlit (>=1.50.0,<2.0.0)",
     "langchain-community (>=0.3.31,<0.4.0)",
