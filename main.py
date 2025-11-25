@@ -2,14 +2,6 @@ import streamlit as st
 from scrape import get_page_html, extract_body_content, clean_body_content, split_dom_content
 from parse import parse_content, test_case_generator
 
-"""
-Основной модуль веб-приложения для генерации тест-кейсов на основе содержимого веб-страниц.
-
-Это приложение позволяет:
-- Собирать HTML-содержимое с одной или нескольких веб-страниц
-- Обрабатывать содержимое с помощью ИИ
-- Генерировать тест-кейсы на основе обработанного содержимого
-"""
 
 # === Инициализация session_state ===
 # Инициализируем переменные состояния приложения
@@ -19,6 +11,10 @@ if "pars_description" not in st.session_state:
     st.session_state.pars_description = None  # Описание для обработки данных
 if "urls" not in st.session_state:
     st.session_state.urls = [""]  # Список URL-адресов для сбора данных (по умолчанию один пустой)
+if "input_method" not in st.session_state:
+    st.session_state.input_method = "url"  # Метод ввода: 'url' или 'text'
+if "direct_text" not in st.session_state:
+    st.session_state.direct_text = ""  # Прямой ввод текста
 if "pars_description_test_case" not in st.session_state:
     st.session_state.pars_description_test_case = None  # Описание для генерации тест-кейсов
 if "generated_test_cases" not in st.session_state:
@@ -62,46 +58,73 @@ st.markdown(
 
 st.title("Генератор проверок. Alpha0.1")
 
-# === Управление URL-источниками ===
-# Добавляем возможность ввода нескольких URL-адресов для сбора данных
-if st.button("➕ Добавить источник данных", key="add_url_main"):
-    st.session_state.urls.append("")  # Добавляем новый пустой URL в список
+# === Выбор метода ввода ===
+# Пользователь может выбрать между вводом URL или прямым вводом текста
+st.session_state.input_method = st.radio(
+    "Выберите метод ввода:",
+    options=["url", "text"],
+    format_func=lambda x: "URL источника" if x == "url" else "Прямой ввод текста",
+    index=0 if st.session_state.input_method == "url" else 1
+)
 
-# Отображаем поля ввода для каждого URL в списке
-for i in range(len(st.session_state.urls)):
-    col1, col2 = st.columns([15, 1])
-    with col1:
-        st.session_state.urls[i] = st.text_input(
-            f"Источник данных url {i+1}",
-            value=st.session_state.urls[i],
-            key=f"url_input_{i}",
-            label_visibility="collapsed"
-        )
-    # Возможность удаления URL (пока что только добавление реализовано)
+# === Управление источниками данных (URL или текст) ===
+if st.session_state.input_method == "url":
+    # Добавляем возможность ввода нескольких URL-адресов для сбора данных
+    if st.button("➕ Добавить источник данных", key="add_url_main"):
+        st.session_state.urls.append("")  # Добавляем новый пустой URL в список
 
-# === Запуск сбора данных ===
-# При нажатии кнопки "Запуск" собираем содержимое со всех указанных URL
+    # Отображаем поля ввода для каждого URL в списке
+    for i in range(len(st.session_state.urls)):
+        col1, col2 = st.columns([15, 1])
+        with col1:
+            st.session_state.urls[i] = st.text_input(
+                f"Источник данных url {i+1}",
+                value=st.session_state.urls[i],
+                key=f"url_input_{i}",
+                label_visibility="collapsed"
+            )
+        # Возможность удаления URL (пока что только добавление реализовано)
+else:
+    # Показываем текстовую область для прямого ввода
+    st.session_state.direct_text = st.text_area(
+        "Введите текст для обработки",
+        value=st.session_state.direct_text,
+        height=300,
+        key="direct_text_input"
+    )
+
+# === Запуск сбора данных или обработки текста ===
+# При нажатии кнопки "Запуск" либо собираем содержимое с URL, либо используем прямой ввод текста
 if st.button("Запуск"):
-    all_content = []  # Список для хранения содержимого со всех источников
-    source_number = 1  # Номер текущего источника для заголовка
-    for url in st.session_state.urls:
-        if url.strip():  # Проверяем, что URL не пустой
-            try:
-                # Получаем HTML-содержимое страницы
-                r = get_page_html(url=url)
-                # Извлекаем содержимое тега body
-                r = extract_body_content(r)
-                # Очищаем содержимое от ненужных элементов
-                r = clean_body_content(r)
-                # Добавляем заголовок с номером источника
-                source_header = f"\n\n=== Источник {source_number} ===\n"
-                all_content.append(source_header + r)
-                source_number += 1
-            except Exception as e:
-                # Отображаем ошибку, если возникла проблема при обработке URL
-                st.error(f"Ошибка при обработке {url}: {str(e)}")
-    # Сохраняем объединенное содержимое всех источников в состояние приложения
-    st.session_state.dom_content = "\n".join(all_content)
+    if st.session_state.input_method == "url":
+        all_content = []  # Список для хранения содержимого со всех источников
+        source_number = 1  # Номер текущего источника для заголовка
+        for url in st.session_state.urls:
+            if url.strip():  # Проверяем, что URL не пустой
+                try:
+                    # Получаем HTML-содержимое страницы
+                    r = get_page_html(url=url)
+                    # Извлекаем содержимое тега body
+                    r = extract_body_content(r)
+                    # Очищаем содержимое от ненужных элементов
+                    r = clean_body_content(r)
+                    # Добавляем заголовок с номером источника
+                    source_header = f"\n\n=== Источник {source_number} ===\n"
+                    all_content.append(source_header + r)
+                    source_number += 1
+                except Exception as e:
+                    # Отображаем ошибку, если возникла проблема при обработке URL
+                    st.error(f"Ошибка при обработке {url}: {str(e)}")
+        # Сохраняем объединенное содержимое всех источников в состояние приложения
+        st.session_state.dom_content = "\n".join(all_content)
+    else:
+        # Если выбран прямой ввод текста, используем его как содержимое
+        if st.session_state.direct_text.strip():
+            # Применяем ту же логику очистки, что и для HTML-содержимого
+            # В этом случае просто используем введенный текст как есть
+            st.session_state.dom_content = st.session_state.direct_text
+        else:
+            st.warning("Пожалуйста, введите текст для обработки.")
 
 # === Отображение собранных данных ===
 # Если содержимое DOM доступно, отображаем его и предоставляем функции обработки
